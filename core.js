@@ -136,7 +136,7 @@ window.D = (() => {
     function upd() {
       const n = sx.quiz.length;
       score.textContent = `${got.size} of ${n} answered correctly` + (tried.size === n ? `, ${first} on the first try` : '');
-      if (got.size === n && !(prog[sx.id] && prog[sx.id].done)) { prog[sx.id] = { done: 1, first, at: Date.now() }; save(); D.refreshNav(); D.mark && D.mark(); score.textContent += '. Lesson marked done.'; }
+      if (got.size === n && !(prog[sx.id] && prog[sx.id].done)) { prog[sx.id] = { done: 1, first, at: Date.now() }; save(); D.refreshNav(); D.mark && D.mark(); score.textContent += '. Lesson marked done' + (D.name && D.name() ? `. Well done, ${D.name()}!` : '.'); }
     }
     if (st.done) score.textContent = `You finished this quiz before (${st.first} of ${sx.quiz.length} on the first try). Try it again any time.`;
   }

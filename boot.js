@@ -18,6 +18,8 @@
   };
   const TABS = [['home', 'Home', IC.home], ['learn', 'Lessons', IC.learn], ['study', 'Study', IC.study], ['me', 'Progress', IC.me]];
   const done = id => prog[id] && prog[id].done;
+  const nm = () => (S.set.name || '').trim();
+  const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
   const sid = id => id.replace('-', '.');
 
   // ---------- theme ----------
@@ -44,7 +46,7 @@
     if (a === 'gen') return b && D.GEN[b] ? { tab: 'study', depth: 2, parent: 'gen', title: D.GEN[b].t, arg: b } : { tab: 'study', depth: 1, parent: 'study', title: 'Practice' };
     if (a === 'people') { const p = D.PEOPLE.find(x => x.k === b); return p ? { tab: 'study', depth: 2, parent: 'people', title: p.n, person: p } : { tab: 'study', depth: 1, parent: 'study', title: 'Mathematicians' }; }
     if (a === 'glossary') return { tab: 'study', depth: 1, parent: 'study', title: 'English–Arabic glossary' };
-    return { tab: 'home', depth: 0, title: 'Discrete Math' };
+    return { tab: 'home', depth: 0, title: nm() ? `Hi, ${nm()}` : 'Discrete Math' };
   }
   let cur = null; const stack = [];
   const scrollPos = {};
@@ -95,7 +97,7 @@ ${L.map(([t, y]) => node(60, y, t)).join('')}${M.map(([t, y]) => node(220, y, t)
   const tile = (href, ic, t, s, cls = '') => `<a class="tile ${cls}" href="${href}">${ic}<b>${t}</b><small>${s}</small></a>`;
   function home() {
     const n = SECS.filter(x => done(x.id)).length, next = SECS.find(x => !done(x.id)) || SECS[0], due = D.dueCount(), st = D.streak();
-    view.innerHTML = `<section class="hero"><div><h1>Discrete Mathematics, one idea at a time</h1>
+    view.innerHTML = `<section class="hero"><div>${nm() ? `<p style="font-size:19px;font-weight:700;color:#ffb199;margin:0 0 6px">${hello()}, ${esc(nm())}</p>` : ''}<h1>${nm() ? (n ? 'Ready for the next idea?' : "Let's start with logic.") : 'Discrete Mathematics, one idea at a time'}</h1>
 <p>The whole course from Dr. Daoud Siniora's lecture notes, in the notes' order and numbering, with his lecture videos, live visualisations and quizzes.</p>
 <a class="go" href="#s${next.id}">${n ? 'Continue with ' + sid(next.id) : 'Start with 1.1 Propositional Logic'}</a><a class="go alt" href="#learn">All lessons</a>
 <p style="font-size:15px;margin-top:16px">${n} of ${SECS.length} lessons done${st ? ` · ${st}-day streak` : ''}</p></div>${heroSvg()}</section>
@@ -143,7 +145,7 @@ ${tile('#glossary', IC.gloss, 'Glossary', 'English–Arabic key terms')}
     if (weak[0]) { const g = Object.entries(D.GEN).find(([, x]) => x.sec === weak[0][0]); rev.push(`<a href="#s${weak[0][0]}"><div class="ic">${sid(weak[0][0])}</div><div class="tx">Revisit ${esc(SECS.find(x => x.id === weak[0][0]).title)}<small>Your weakest topic, ${Math.round(100 * weak[0][1].c / weak[0][1].a)}% right</small></div><span class="chev">›</span></a>`); if (g) rev.push(`<a href="#gen/${g[0]}"><div class="ic">${IC.gen}</div><div class="tx">Practise: ${g[1].t}<small>Fresh problems for that topic</small></div><span class="chev">›</span></a>`); }
     if (nextL) rev.push(`<a href="#s${nextL.id}"><div class="ic">${sid(nextL.id)}</div><div class="tx">Next lesson: ${nextL.title}<small>Not finished yet</small></div><span class="chev">›</span></a>`);
     if (!S.exams.length || Date.now() - S.exams[S.exams.length - 1].t > 5 * 864e5) rev.push(`<a href="#exam"><div class="ic">${IC.exam}</div><div class="tx">Take a practice exam<small>${S.exams.length ? 'Your last one was a while ago' : 'See where you stand'}</small></div><span class="chev">›</span></a>`);
-    view.innerHTML = `<section class="scr"><h1 class="big">Progress</h1>
+    view.innerHTML = `<section class="scr"><h1 class="big">${nm() ? `${esc(nm())}'s progress` : 'Progress'}</h1>
 <div class="stats"><div class="stat a"><b>${st}</b><small>day streak</small></div><div class="stat"><b>${n}/${SECS.length}</b><small>lessons done</small></div><div class="stat"><b>${a ? Math.round(100 * c / a) + '%' : '–'}</b><small>answers right${a ? ` (${a})` : ''}</small></div><div class="stat"><b>${learned}</b><small>cards learned</small></div></div>
 <h2>Last 4 weeks</h2><div class="heat" aria-label="Days you studied in the last 28 days">${cells.join('')}</div>
 <h2>Review next</h2><div class="list">${rev.join('') || '<div class="empty">All caught up.</div>'}</div>
@@ -151,16 +153,18 @@ ${tile('#glossary', IC.gloss, 'Glossary', 'English–Arabic key terms')}
 <h2>Chapters</h2><div class="bars">${CH.map(ch => { const ss = SECS.filter(x => x.ch === ch.n), d = ss.filter(x => done(x.id)).length; return `<div class="r"><span>Ch ${ch.n}</span><i style="width:${Math.max(2, 100 * d / ss.length)}%"></i><span>${d} of ${ss.length}</span></div>`; }).join('')}</div>
 ${S.exams.length ? `<h2>Exams</h2><div class="list"><a href="#exam"><div class="ic">${IC.exam}</div><div class="tx">${S.exams.length} exam${S.exams.length > 1 ? 's' : ''} taken<small>Best ${Math.max(...S.exams.map(e => Math.round(100 * e.c / e.n)))}% · see history</small></div><span class="chev">›</span></a></div>` : ''}
 <h2>Settings</h2><div class="list">
+<div class="li toggle"><span>Your name</span><input class="t" id="nm" value="${esc(nm())}" maxlength="30" placeholder="Your name" autocomplete="given-name" style="max-width:180px" aria-label="Your name"></div>
 <div class="li toggle"><span>Appearance</span><div class="seg" id="theme">${['auto', 'light', 'dark'].map(t => `<button data-t="${t}" class="${S.set.theme === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div>
 <div class="li toggle"><span>Arabic hints on key terms<small style="display:block;color:var(--mute);font-size:13px">Tap an underlined word in a lesson</small></span><button class="sw ${S.set.ar ? 'on' : ''}" id="ar" role="switch" aria-checked="${!!S.set.ar}" aria-label="Arabic hints"></button></div>
 <div class="li toggle"><span>Reset all progress</span><button class="btn sm" id="reset">Reset</button></div></div>
 <p style="color:var(--mute);font-size:13px;margin-top:20px">Everything is stored on this device only.</p></section>`;
     D.on(view.firstElementChild, 'click', '#theme button', b => { S.set.theme = b.dataset.t; D.saveS(); applyTheme(); me(); });
     $('#ar', view).onclick = () => { S.set.ar = !S.set.ar; D.saveS(); me(); };
+    $('#nm', view).onchange = e => { S.set.name = e.target.value.trim().slice(0, 30); D.saveS(); me(); };
     $('#reset', view).onclick = e => {
       if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to confirm'; return; }
       for (const k in prog) delete prog[k]; D.save();
-      S.sec = {}; S.days = []; S.exams = []; S.cards = {}; S.gen = {}; D.saveS(); location.reload();
+      S.sec = {}; S.days = []; S.exams = []; S.cards = {}; S.gen = {}; delete S.set.name; delete S.set.welcomed; D.saveS(); location.reload();
     };
   }
   function people(p) {
@@ -306,7 +310,21 @@ ${p.q ? `<blockquote class="quote">“${esc(p.q[0])}”<br><small style="font-st
   });
   document.addEventListener('click', e => { if (!e.target.closest('#search,#sbtn')) { res.style.display = 'none'; } });
 
+  function welcome() {
+    const w = document.createElement('div'); w.id = 'welcome'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'wt');
+    w.innerHTML = `<div class="wbox"><svg width="64" height="64" viewBox="0 0 34 34" aria-hidden="true"><circle cx="7" cy="9" r="3.4" fill="#fff"/><circle cx="7" cy="25" r="3.4" fill="#fff"/><circle cx="27" cy="17" r="3.4" fill="#ffb199"/><path d="M10 10 L23 16 M10 24 L23 18" stroke="#fff" stroke-width="2"/></svg>
+<h1 id="wt">Welcome to Discrete Math</h1><p>The whole course from Dr. Daoud Siniora's notes, with his lectures, live visuals, flashcards, practice and exams.</p>
+<form id="wf"><label for="wn">What should I call you?</label><input id="wn" maxlength="30" autocomplete="given-name" autocapitalize="words" enterkeyhint="go" placeholder="Your first name" required><button class="wgo" type="submit">Let's start</button></form>
+<button class="wskip" id="wskip" type="button">Skip for now</button></div>`;
+    document.body.appendChild(w); document.body.classList.add('welcoming');
+    setTimeout(() => $('#wn').focus(), 350);
+    const close = () => { S.set.welcomed = 1; D.saveS(); w.classList.add('out'); document.body.classList.remove('welcoming'); setTimeout(() => w.remove(), 400); cur = null; route(true); };
+    $('#wf').onsubmit = e => { e.preventDefault(); const v = $('#wn').value.trim().slice(0, 30); if (!v) return; S.set.name = v; D.mark(); close(); };
+    $('#wskip').onclick = close;
+  }
+  D.name = nm;
   applyTheme();
+  if (!S.set.name && !S.set.welcomed) welcome();
   if (!location.hash) history.replaceState(null, '', '#home');
   stack.push(location.hash.slice(1));
   route(true);

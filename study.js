@@ -81,7 +81,7 @@ ${histHtml()}</section>`;
   function examResult(view) {
     const e = exam, p = e.c / e.qs.length;
     const byCh = {}; e.qs.forEach(q => { const r = byCh[q.ch] || (byCh[q.ch] = [0, 0]); r[1]++; if (q.ok) r[0]++; });
-    view.innerHTML = `<section class="scr"><h1 class="big">${p >= .8 ? 'Excellent' : p >= .5 ? 'Good work' : 'Keep going'}</h1>
+    view.innerHTML = `<section class="scr"><h1 class="big">${p >= .8 ? 'Excellent' : p >= .5 ? 'Good work' : 'Keep going'}${D.name() ? ', ' + esc(D.name()) : ''}</h1>
 <div class="stats"><div class="stat"><b>${e.c}/${e.qs.length}</b><small>correct</small></div><div class="stat a"><b>${Math.round(100 * p)}%</b><small>score</small></div><div class="stat"><b>${fmt(e.secs)}</b><small>time used</small></div></div>
 <h2>By chapter</h2><div class="bars">${Object.entries(byCh).map(([c, [a, n]]) => `<div class="r"><span>Ch ${c}</span><i style="width:${Math.max(2, 100 * a / n)}%" class="${a / n < .5 ? 'a' : ''}"></i><span>${a} of ${n}</span></div>`).join('')}</div>
 <h2>Review</h2>${e.qs.map((q, k) => `<div class="q done"><div class="qt">${k + 1}. ${q.q.q}</div><div class="opts">${q.opts.map((o, j) => `<button disabled class="${o.i === q.q.a ? 'right' : j === q.pick ? 'wrong' : ''}">${o.t}</button>`).join('')}</div><div class="why">${q.ok ? '<span class="ok">Correct.</span> ' : q.pick == null ? '<span class="no">Not answered.</span> ' : '<span class="no">Not quite.</span> '}${q.q.w} <a href="#s${q.sec}">Open ${esc(secName(q.sec))}</a></div></div>`).join('')}
@@ -132,7 +132,7 @@ ${chipsCh(sel)}
   };
   function cardView(view) {
     if (!sess.q.length) {
-      view.innerHTML = `<section class="scr"><h1 class="big">Session done</h1><p class="sub-lead">You went through ${sess.total} cards. ${D.dueCount() ? D.dueCount() + ' are still due today.' : 'Nothing else is due today.'}</p><p class="row"><button class="btn pri" id="more">Back to the deck</button></p></section>`;
+      view.innerHTML = `<section class="scr"><h1 class="big">Nice work${D.name() ? ', ' + esc(D.name()) : ''}</h1><p class="sub-lead">You went through ${sess.total} cards. ${D.dueCount() ? D.dueCount() + ' are still due today.' : 'Nothing else is due today.'}</p><p class="row"><button class="btn pri" id="more">Back to the deck</button></p></section>`;
       sess = null; $('#more', view).onclick = () => SCR.cards(view); return;
     }
     const c = sess.q[0], isNew = !S.cards[c.key];
@@ -291,7 +291,7 @@ ${p.choices ? `<div class="chk" style="margin-top:12px">${p.choices.map(c => `<b
       const result = ok => {
         if (!done) { const r = S.gen[arg] || (S.gen[arg] = { a: 0, c: 0 }); r.a++; if (ok) r.c++; D.track(g.sec, ok); }
         done = true;
-        fb.innerHTML = `<p style="margin-top:10px">${ok ? '<span class="ok">Correct.</span>' : `<span class="no">Not quite.</span> The answer is <b>${p.answer}</b>.`}</p>`;
+        fb.innerHTML = `<p style="margin-top:10px">${ok ? `<span class="ok">Correct${D.name() && Math.random() < .5 ? ', ' + esc(D.name()) : ''}.</span>` : `<span class="no">Not quite.</span> The answer is <b>${p.answer}</b>.`}</p>`;
         st.innerHTML = `<h2 style="font-size:22px;margin-top:4px">Solution</h2>${p.steps}`;
       };
       D.on(view.firstElementChild, 'click', '.chk button[data-c]', b => { $$('.chk button', view).forEach(x => x.classList.toggle('on', x === b)); result(b.dataset.c === p.answer); });
