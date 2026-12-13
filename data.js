@@ -7,7 +7,7 @@
   S.sec = S.sec || {}; S.days = S.days || []; S.exams = S.exams || []; S.cards = S.cards || {}; S.set = Object.assign({ theme: 'auto', ar: true }, S.set || {}); S.gen = S.gen || {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
   const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const mark = () => { const t = today(); if (!S.days.includes(t)) { S.days.push(t); S.days = S.days.slice(-400); } save(); };
+  const mark = () => { const t = today(); if (!S.days.includes(t)) { S.days.push(t); S.days = S.days.slice(-400); } D.saveS(); };
   const track = (id, right) => { const r = S.sec[id] || (S.sec[id] = { a: 0, c: 0 }); r.a++; if (right) r.c++; mark(); };
   const streak = () => {
     const set = new Set(S.days); let n = 0; const d = new Date();
