@@ -1,28 +1,83 @@
+/* App shell: tabs, header, routing with transitions, home, lessons, study hub, progress, people, glossary */
 {
-  const { $, $$, esc, CH, SECS, prog } = D;
-  const side = $('#side'), view = $('#view'), crumb = $('#crumb');
-  const closed = new Set();
-  function nav() {
-    const cur = location.hash.slice(2);
-    side.innerHTML = `<a class="brand" href="#home"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="7" cy="9" r="3.4" fill="#fff"/><circle cx="7" cy="25" r="3.4" fill="#fff"/><circle cx="27" cy="17" r="3.4" fill="#ffb199"/><path d="M10 10 L23 16 M10 24 L23 18" stroke="#fff" stroke-width="2"/></svg><span><b>Discrete Math</b><small>after Dr. Daoud Siniora's notes</small></span></a>` +
-      CH.map(c => {
-        const ss = SECS.filter(x => x.ch === c.n), d = ss.filter(x => prog[x.id] && prog[x.id].done).length;
-        const isClosed = closed.has(c.n) && !ss.some(x => x.id === cur);
-        return `<div class="ch ${isClosed ? 'closed' : ''}"><button data-c="${c.n}" aria-expanded="${!isClosed}"><span class="n">${c.n}</span>${esc(c.t)}<span class="bar" title="${d} of ${ss.length} done"><i style="width:${ss.length ? 100 * d / ss.length : 0}%"></i></span></button><ul>${ss.map(x => `<li><a href="#s${x.id}" class="${x.id === cur ? 'on' : ''}"><span class="dot ${prog[x.id] && prog[x.id].done ? 'done' : ''}"></span>${x.id.replace('-', '.')} ${x.title}</a></li>`).join('')}</ul></div>`;
-      }).join('');
-  }
-  D.refreshNav = nav;
-  side.addEventListener('click', e => {
-    const b = e.target.closest('button[data-c]');
-    if (b) { const n = +b.dataset.c; closed.has(n) ? closed.delete(n) : closed.add(n); nav(); }
-    if (e.target.closest('a')) document.body.classList.remove('nav');
-  });
-  $('#menu').onclick = () => document.body.classList.toggle('nav');
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('nav'); });
-  document.addEventListener('click', e => { if (document.body.classList.contains('nav') && !e.target.closest('#side,#menu')) document.body.classList.remove('nav'); });
+  const { $, $$, esc, CH, SECS, prog, S } = D;
+  const side = $('#side'), view = $('#view'), crumb = $('#crumb'), sup = $('#sup'), tabs = $('#tabs');
+  const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const IC = {
+    home: svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>'),
+    learn: svg('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M9 7h6"/>'),
+    study: svg('<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/><path d="M7 13l2 2 4-4"/>'),
+    me: svg('<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>'),
+    exam: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/>'),
+    cards: svg('<rect x="2" y="7" width="15" height="13" rx="2"/><path d="M7 4h13a2 2 0 0 1 2 2v10"/>'),
+    gen: svg('<path d="M4 4h6v6H4z"/><path d="M14 4h6v6h-6z"/><path d="M4 14h6v6H4z"/><path d="M17 14v6M14 17h6"/>'),
+    people: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/>'),
+    gloss: svg('<path d="M4 5h8M8 3v2M5 5c0 4 3 7 7 8M11 5c-1 4-4 7-7 8"/><path d="M13 21l4-9 4 9M14.5 18h5"/>'),
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="currentColor"/><path d="M10 8.5v7l6-3.5z" fill="#fff"/></svg>',
+    fire: svg('<path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-4 5-4 7-1-1-2-2-2-4-2 2-3 5-3 9 0 4 3 7 7 7z"/>')
+  };
+  const TABS = [['home', 'Home', IC.home], ['learn', 'Lessons', IC.learn], ['study', 'Study', IC.study], ['me', 'Progress', IC.me]];
+  const done = id => prog[id] && prog[id].done;
+  const sid = id => id.replace('-', '.');
 
+  // ---------- theme ----------
+  function applyTheme() {
+    const t = S.set.theme, r = document.documentElement;
+    if (t === 'light' || t === 'dark') r.dataset.theme = t; else delete r.dataset.theme;
+    const bg = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#ffffff';
+    const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+    $$('meta[name=theme-color]').forEach(m => m.setAttribute('content', dark ? '#0d1120' : '#ffffff'));
+    void bg;
+  }
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+  // ---------- routes ----------
+  // tab: which tab is highlighted; depth: for slide direction; parent: where Back goes when there is no history
+  function resolve(h) {
+    const [a, b] = h.split('/');
+    if (/^s\d-\d$/.test(a)) { const sx = SECS.find(x => 's' + x.id === a); if (sx) return { tab: 'learn', depth: 1, parent: 'learn', sx }; }
+    if (a === 'learn') return { tab: 'learn', depth: 0, title: 'Lessons' };
+    if (a === 'study') return { tab: 'study', depth: 0, title: 'Study' };
+    if (a === 'me') return { tab: 'me', depth: 0, title: 'Progress' };
+    if (a === 'exam') return { tab: 'study', depth: 1, parent: 'study', title: 'Exam mode' };
+    if (a === 'cards') return { tab: 'study', depth: 1, parent: 'study', title: 'Flashcards' };
+    if (a === 'gen') return b && D.GEN[b] ? { tab: 'study', depth: 2, parent: 'gen', title: D.GEN[b].t, arg: b } : { tab: 'study', depth: 1, parent: 'study', title: 'Practice' };
+    if (a === 'people') { const p = D.PEOPLE.find(x => x.k === b); return p ? { tab: 'study', depth: 2, parent: 'people', title: p.n, person: p } : { tab: 'study', depth: 1, parent: 'study', title: 'Mathematicians' }; }
+    if (a === 'glossary') return { tab: 'study', depth: 1, parent: 'study', title: 'English–Arabic glossary' };
+    return { tab: 'home', depth: 0, title: 'Discrete Math' };
+  }
+  let cur = null; const stack = [];
+  const scrollPos = {};
+
+  function drawTabs(r) {
+    const due = D.dueCount();
+    tabs.innerHTML = TABS.map(([k, t, ic]) => `<a href="#${k}" class="${r.tab === k ? 'on' : ''}" ${r.tab === k ? 'aria-current="page"' : ''}>${ic}<span>${t}</span>${k === 'study' && due ? `<span class="badge">${due > 99 ? '99+' : due}</span>` : ''}</a>`).join('');
+  }
+  function nav() {
+    const r = cur || resolve(location.hash.slice(1));
+    const curId = r.sx ? r.sx.id : '';
+    side.innerHTML = `<a class="brand" href="#home"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="7" cy="9" r="3.4" fill="#fff"/><circle cx="7" cy="25" r="3.4" fill="#fff"/><circle cx="27" cy="17" r="3.4" fill="#ffb199"/><path d="M10 10 L23 16 M10 24 L23 18" stroke="#fff" stroke-width="2"/></svg><span><b>Discrete Math</b><small>after Dr. Daoud Siniora's notes</small></span></a>
+<div class="tabsd">${[['home', 'Home', IC.home], ['study', 'Study', IC.study], ['me', 'Progress', IC.me], ['exam', 'Exam', IC.exam], ['cards', 'Flashcards', IC.cards], ['gen', 'Practice', IC.gen]].map(([k, t, ic]) => `<a href="#${k}" class="${location.hash.slice(1).split('/')[0] === k ? 'on' : ''}">${ic}${t}</a>`).join('')}</div>` +
+      CH.map(c => {
+        const ss = SECS.filter(x => x.ch === c.n), d = ss.filter(x => done(x.id)).length;
+        const isClosed = closed.has(c.n) && !ss.some(x => x.id === curId);
+        return `<div class="ch ${isClosed ? 'closed' : ''}"><button data-c="${c.n}" aria-expanded="${!isClosed}"><span class="n">${c.n}</span>${esc(c.t)}<span class="bar" title="${d} of ${ss.length} done"><i style="width:${ss.length ? 100 * d / ss.length : 0}%"></i></span></button><ul>${ss.map(x => `<li><a href="#s${x.id}" class="${x.id === curId ? 'on' : ''}"><span class="dot ${done(x.id) ? 'done' : ''}"></span>${sid(x.id)} ${x.title}</a></li>`).join('')}</ul></div>`;
+      }).join('');
+    drawTabs(r);
+  }
+  const closed = new Set();
+  D.refreshNav = nav;
+  side.addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) { const n = +b.dataset.c; closed.has(n) ? closed.delete(n) : closed.add(n); nav(); } });
+
+  // ---------- header ----------
+  $('#back').onclick = () => { if (stack.length > 1) history.back(); else location.hash = '#' + (cur && cur.parent || 'home'); };
+  const openSearch = () => { document.body.classList.add('searching'); const q = $('#q'); q.focus(); };
+  const closeSearch = () => { document.body.classList.remove('searching'); $('#q').value = ''; $('#results').style.display = 'none'; $('#q').blur(); };
+  $('#sbtn').onclick = openSearch;
+  $('#cancel').onclick = closeSearch;
+
+  // ---------- screens ----------
   function heroSvg() {
-    // after the cover of the notes: 1,2,3 -> a,b,c,d -> alpha,beta,gamma
     const L = [['1', 60], ['2', 120], ['3', 180]], M = [['a', 40], ['b', 95], ['c', 150], ['d', 205]], R = [['α', 60], ['β', 120], ['γ', 180]];
     const f = [[0, 1], [1, 0], [2, 3]], g = [[0, 2], [1, 0], [2, 1], [3, 1]];
     const node = (x, y, t, k) => `<circle cx="${x}" cy="${y}" r="17" fill="${k ? '#ff7a5c' : '#fff'}"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-size="18" class="mt" fill="#142f8c" font-weight="600">${t}</text>`;
@@ -37,59 +92,222 @@ ${f.map(([i, j], k) => arrow(60, L[i][1], 220, M[j][1], k)).join('')}${g.map(([i
 ${L.map(([t, y]) => node(60, y, t)).join('')}${M.map(([t, y]) => node(220, y, t)).join('')}${R.map(([t, y]) => node(380, y, t, 1)).join('')}
 <text x="140" y="246" text-anchor="middle" fill="#ffffffcc" font-size="16" class="mt" font-style="italic">f</text><text x="300" y="246" text-anchor="middle" fill="#ffffffcc" font-size="16" class="mt" font-style="italic">g</text></svg>`;
   }
+  const tile = (href, ic, t, s, cls = '') => `<a class="tile ${cls}" href="${href}">${ic}<b>${t}</b><small>${s}</small></a>`;
   function home() {
-    crumb.textContent = 'Course map';
-    const done = SECS.filter(x => prog[x.id] && prog[x.id].done).length;
-    const next = SECS.find(x => !(prog[x.id] && prog[x.id].done)) || SECS[0];
+    const n = SECS.filter(x => done(x.id)).length, next = SECS.find(x => !done(x.id)) || SECS[0], due = D.dueCount(), st = D.streak();
     view.innerHTML = `<section class="hero"><div><h1>Discrete Mathematics, one idea at a time</h1>
-<p>The whole course from Dr. Daoud Siniora's lecture notes, in the notes' order and numbering. Every lesson pairs the definitions and theorems with something you can play with, then checks you understood it.</p>
-<a class="go" href="#s${next.id}">${done ? 'Continue with ' + next.id.replace('-', '.') : 'Start with 1.1 Propositional Logic'}</a><a class="go alt" href="#s4-4">Jump to Cantor</a>
-<p style="font-size:15px;margin-top:16px">${done} of ${SECS.length} lessons done</p></div>${heroSvg()}</section>
-<h2 style="font-size:34px;margin-top:34px">Nine chapters</h2>
+<p>The whole course from Dr. Daoud Siniora's lecture notes, in the notes' order and numbering, with his lecture videos, live visualisations and quizzes.</p>
+<a class="go" href="#s${next.id}">${n ? 'Continue with ' + sid(next.id) : 'Start with 1.1 Propositional Logic'}</a><a class="go alt" href="#learn">All lessons</a>
+<p style="font-size:15px;margin-top:16px">${n} of ${SECS.length} lessons done${st ? ` · ${st}-day streak` : ''}</p></div>${heroSvg()}</section>
+<section class="scr"><h2>Today</h2><div class="tiles">
+${tile('#s' + next.id, IC.learn, n ? 'Continue' : 'Start', `${sid(next.id)} ${next.title}`, 'blue')}
+${tile('#cards', IC.cards, 'Flashcards', due ? `${due} cards due for review` : 'Learn definitions and theorems', due ? 'acc' : '')}
+${tile('#gen', IC.gen, 'Practice', 'Fresh problems with worked solutions')}
+${tile('#exam', IC.exam, 'Exam mode', 'Timed mixed test by chapter')}
+</div>
+<h2>Nine chapters</h2>
 <div class="grid">${CH.map(c => {
-      const ss = SECS.filter(x => x.ch === c.n), d = ss.filter(x => prog[x.id] && prog[x.id].done).length;
-      return `<a class="card" href="#s${ss[0] ? ss[0].id : ''}"><div class="k">${c.n}</div><h3>${esc(c.t)}</h3><p>${esc(c.d)}</p><p style="margin-top:6px">${ss.map(x => x.id.replace('-', '.')).join(' · ')}</p><div class="prog"><i style="width:${ss.length ? 100 * d / ss.length : 0}%"></i></div></a>`;
+      const ss = SECS.filter(x => x.ch === c.n), d = ss.filter(x => done(x.id)).length;
+      return `<a class="card" href="#s${ss[0].id}"><div class="k">${c.n}</div><h3>${esc(c.t)}</h3><p>${esc(c.d)}</p><div class="prog"><i style="width:${100 * d / ss.length}%"></i></div></a>`;
     }).join('')}</div>
-<h2 style="font-size:34px;margin-top:40px">How each lesson works</h2>
-<div class="howto"><div><b>Read</b>Definitions in blue, theorems in red, numbered exactly as in the notes so you can find them there.</div><div><b>Play</b>Every blue frame is live: flip truth values, drag arrows, run algorithms step by step.</div><div><b>Check</b>A short quiz ends each lesson. Finishing it fills the dot in the sidebar.</div><div><b>Search</b>Type a number like 4.4.18 or a word like bijection in the search box above.</div></div>
-<p style="color:var(--mute);font-size:14px;margin-top:30px">Your progress is kept in this browser only. Secondary reference: Rosen, Discrete Mathematics and Its Applications, 7th ed.</p>
-<p><button class="btn sm" id="reset">Reset my progress</button></p>`;
-    $('#reset').onclick = e => { if (e.target.dataset.sure) { for (const k in prog) delete prog[k]; D.save(); nav(); home(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Click again to confirm'; } };
+<h2>Explore</h2><div class="tiles">${tile('#people', IC.people, 'Mathematicians', 'The people behind the ideas, linked to their lessons')}${tile('#glossary', IC.gloss, 'Glossary', 'Key terms in English and Arabic')}${tile(D.PLAYLIST, IC.play.replace('<svg', '<svg style="color:#e62117"'), 'Lecture playlist', "Dr. Siniora's 65 videos on YouTube")}</div>
+<p style="color:var(--mute);font-size:14px;margin-top:30px">Your progress is kept on this device only. Secondary reference: Rosen, Discrete Mathematics and Its Applications, 7th ed.</p></section>`;
+    view.querySelector(`a[href="${D.PLAYLIST}"]`).target = '_blank';
   }
-  function route() {
-    const h = location.hash.slice(1);
-    nav();
-    const sx = SECS.find(x => 's' + x.id === h);
-    if (sx) {
-      crumb.textContent = `Chapter ${sx.ch} · ${CH[sx.ch - 1].t} · ${sx.id.replace('-', '.')} ${sx.title}`;
-      D.renderSec(sx, view);
-      const a = side.querySelector('a.on'); if (a) a.scrollIntoView({ block: 'nearest' });
-    } else home();
-    window.scrollTo(0, 0);
-    if (D.pendingAnchor) { const el = document.getElementById(D.pendingAnchor); D.pendingAnchor = null; if (el) setTimeout(() => el.scrollIntoView({ block: 'center' }), 30); }
+  function learn() {
+    view.innerHTML = `<section class="scr"><h1 class="big">Lessons</h1><p class="sub-lead">${SECS.filter(x => done(x.id)).length} of ${SECS.length} done. Numbering follows the notes.</p>` + CH.map(c => {
+      const ss = SECS.filter(x => x.ch === c.n), d = ss.filter(x => done(x.id)).length;
+      return `<div class="chg"><b>${c.n}. ${esc(c.t)}</b><span>${d}/${ss.length}</span></div><div class="list">${ss.map(x => { const v = D.VIDEOS[x.id] || []; return `<a href="#s${x.id}"><div class="ic ${done(x.id) ? 'done' : ''}">${done(x.id) ? '✓' : sid(x.id)}</div><div class="tx">${x.title}<small>${sid(x.id)}${v.length ? ` · ${v.length} video${v.length > 1 ? 's' : ''}` : ''}${(x.quiz || []).length ? ` · ${x.quiz.length}-question quiz` : ''}</small></div><span class="chev">›</span></a>`; }).join('')}</div>`;
+    }).join('') + '</section>';
   }
-  addEventListener('hashchange', route);
+  function study() {
+    const due = D.dueCount();
+    view.innerHTML = `<section class="scr"><h1 class="big">Study</h1><p class="sub-lead">Tools to make it stick.</p><div class="tiles">
+${tile('#cards', IC.cards, 'Flashcards', due ? `${due} due now · spaced repetition` : `${D.CARDS.length} cards · spaced repetition`, due ? 'acc' : '')}
+${tile('#gen', IC.gen, 'Practice', `${Object.keys(D.GEN).length} problem types, endless problems`)}
+${tile('#exam', IC.exam, 'Exam mode', S.exams.length ? `Last score ${Math.round(100 * S.exams[S.exams.length - 1].c / S.exams[S.exams.length - 1].n)}%` : 'Timed, mixed, by chapter')}
+${tile('#people', IC.people, 'Mathematicians', `${D.PEOPLE.length} profiles`)}
+${tile('#glossary', IC.gloss, 'Glossary', 'English–Arabic key terms')}
+</div></section>`;
+  }
+  function me() {
+    const n = SECS.filter(x => done(x.id)).length, st = D.streak();
+    let a = 0, c = 0; Object.values(S.sec).forEach(r => { a += r.a; c += r.c; });
+    const learned = Object.values(S.cards).filter(x => x.n >= 2).length, due = D.dueCount();
+    const days = new Set(S.days), cells = [];
+    for (let i = 27; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = D.today(d); cells.push(`<i class="${days.has(k) ? 'y' : ''}" title="${k}"></i>`); }
+    const weak = Object.entries(S.sec).filter(([, r]) => r.a >= 2 && r.c / r.a < 0.8).sort((x, y) => x[1].c / x[1].a - y[1].c / y[1].a).slice(0, 5);
+    const nextL = SECS.find(x => !done(x.id));
+    const rev = [];
+    if (due) rev.push(`<a href="#cards"><div class="ic">${IC.cards}</div><div class="tx">Review ${due} flashcard${due > 1 ? 's' : ''}<small>Due today</small></div><span class="chev">›</span></a>`);
+    if (weak[0]) { const g = Object.entries(D.GEN).find(([, x]) => x.sec === weak[0][0]); rev.push(`<a href="#s${weak[0][0]}"><div class="ic">${sid(weak[0][0])}</div><div class="tx">Revisit ${esc(SECS.find(x => x.id === weak[0][0]).title)}<small>Your weakest topic, ${Math.round(100 * weak[0][1].c / weak[0][1].a)}% right</small></div><span class="chev">›</span></a>`); if (g) rev.push(`<a href="#gen/${g[0]}"><div class="ic">${IC.gen}</div><div class="tx">Practise: ${g[1].t}<small>Fresh problems for that topic</small></div><span class="chev">›</span></a>`); }
+    if (nextL) rev.push(`<a href="#s${nextL.id}"><div class="ic">${sid(nextL.id)}</div><div class="tx">Next lesson: ${nextL.title}<small>Not finished yet</small></div><span class="chev">›</span></a>`);
+    if (!S.exams.length || Date.now() - S.exams[S.exams.length - 1].t > 5 * 864e5) rev.push(`<a href="#exam"><div class="ic">${IC.exam}</div><div class="tx">Take a practice exam<small>${S.exams.length ? 'Your last one was a while ago' : 'See where you stand'}</small></div><span class="chev">›</span></a>`);
+    view.innerHTML = `<section class="scr"><h1 class="big">Progress</h1>
+<div class="stats"><div class="stat a"><b>${st}</b><small>day streak</small></div><div class="stat"><b>${n}/${SECS.length}</b><small>lessons done</small></div><div class="stat"><b>${a ? Math.round(100 * c / a) + '%' : '–'}</b><small>answers right${a ? ` (${a})` : ''}</small></div><div class="stat"><b>${learned}</b><small>cards learned</small></div></div>
+<h2>Last 4 weeks</h2><div class="heat" aria-label="Days you studied in the last 28 days">${cells.join('')}</div>
+<h2>Review next</h2><div class="list">${rev.join('') || '<div class="empty">All caught up.</div>'}</div>
+<h2>Weak topics</h2>${weak.length ? `<div class="bars">${weak.map(([id, r]) => `<div class="r" style="grid-template-columns:3.2em minmax(0,1fr) 4.5em"><a href="#s${id}">${sid(id)}</a><i class="a" style="width:${Math.max(3, 100 * r.c / r.a)}%"></i><span>${r.c}/${r.a}</span></div>`).join('')}</div>` : '<p class="empty">Answer quiz, exam or practice questions and topics below 80% will show up here.</p>'}
+<h2>Chapters</h2><div class="bars">${CH.map(ch => { const ss = SECS.filter(x => x.ch === ch.n), d = ss.filter(x => done(x.id)).length; return `<div class="r"><span>Ch ${ch.n}</span><i style="width:${Math.max(2, 100 * d / ss.length)}%"></i><span>${d} of ${ss.length}</span></div>`; }).join('')}</div>
+${S.exams.length ? `<h2>Exams</h2><div class="list"><a href="#exam"><div class="ic">${IC.exam}</div><div class="tx">${S.exams.length} exam${S.exams.length > 1 ? 's' : ''} taken<small>Best ${Math.max(...S.exams.map(e => Math.round(100 * e.c / e.n)))}% · see history</small></div><span class="chev">›</span></a></div>` : ''}
+<h2>Settings</h2><div class="list">
+<div class="li toggle"><span>Appearance</span><div class="seg" id="theme">${['auto', 'light', 'dark'].map(t => `<button data-t="${t}" class="${S.set.theme === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div>
+<div class="li toggle"><span>Arabic hints on key terms<small style="display:block;color:var(--mute);font-size:13px">Tap an underlined word in a lesson</small></span><button class="sw ${S.set.ar ? 'on' : ''}" id="ar" role="switch" aria-checked="${!!S.set.ar}" aria-label="Arabic hints"></button></div>
+<div class="li toggle"><span>Reset all progress</span><button class="btn sm" id="reset">Reset</button></div></div>
+<p style="color:var(--mute);font-size:13px;margin-top:20px">Everything is stored on this device only.</p></section>`;
+    D.on(view.firstElementChild, 'click', '#theme button', b => { S.set.theme = b.dataset.t; D.saveS(); applyTheme(); me(); });
+    $('#ar', view).onclick = () => { S.set.ar = !S.set.ar; D.saveS(); me(); };
+    $('#reset', view).onclick = e => {
+      if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to confirm'; return; }
+      for (const k in prog) delete prog[k]; D.save();
+      S.sec = {}; S.days = []; S.exams = []; S.cards = {}; S.gen = {}; D.saveS(); location.reload();
+    };
+  }
+  function people(p) {
+    if (!p) {
+      view.innerHTML = `<section class="scr"><h1 class="big">Mathematicians</h1><p class="sub-lead">The people behind the ideas in this course, oldest first.</p><div class="ppl">${D.PEOPLE.slice().sort((a, b) => yr(a) - yr(b)).map(p => `<a class="pp" href="#people/${p.k}"><span class="av" style="background:${p.c}">${initials(p.n)}</span><b>${esc(p.n)}</b><small>${esc(p.y)}</small></a>`).join('')}</div></section>`;
+      return;
+    }
+    view.innerHTML = `<section class="scr"><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><span class="av lg" style="background:${p.c}">${initials(p.n)}</span><div><h1 class="big" style="margin:0">${esc(p.n)}</h1><p class="sub-lead" style="margin:0">${esc(p.y)}</p></div></div>
+<p class="lead" style="margin-top:18px">${esc(p.one)}</p>${p.bio.map(t => `<p>${esc(t)}</p>`).join('')}
+${p.q ? `<blockquote class="quote">“${esc(p.q[0])}”<br><small style="font-style:normal;color:var(--mute)">${esc(p.q[1])}</small></blockquote>` : ''}
+<h2>In this course</h2><div class="list">${p.secs.map(id => { const x = SECS.find(s => s.id === id); return `<a href="#s${id}"><div class="ic">${sid(id)}</div><div class="tx">${x.title}<small>Chapter ${x.ch} · ${esc(CH[x.ch - 1].t)}</small></div><span class="chev">›</span></a>`; }).join('')}</div></section>`;
+  }
+  const yr = p => { const m = p.y.match(/(\d+)/); const v = +m[1]; return /BC/.test(p.y) ? -v : v; };
+  const initials = n => n.replace(/^P\. G\. L\. /, 'P L ').split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).slice(0, 2).join('');
+  function glossary() {
+    const draw = (f = '') => {
+      const v = f.trim().toLowerCase();
+      const rows = D.GLOSS.filter(([e, a]) => !v || e.includes(v) || a.includes(f.trim())).sort((x, y) => x[2] - y[2] || x[0].localeCompare(y[0]));
+      $('#gl', view).innerHTML = rows.length ? rows.map(([e, a, c]) => `<div><b>${esc(e)}</b><br><small style="color:var(--mute)">Ch ${c} · ${esc(CH[c - 1].t)}</small></div><div class="a" lang="ar">${esc(a)}</div>`).join('') : '<div class="empty" style="grid-column:1/-1">No match</div>';
+    };
+    view.innerHTML = `<section class="scr"><h1 class="big">Glossary</h1><p class="sub-lead">Key terms with an Arabic equivalent. Arabic textbooks do not all use the same word, so treat these as a guide; the exam uses the English terms.</p>
+<input class="t" id="gf" type="search" placeholder="Filter, in English or Arabic" style="width:100%;margin-bottom:12px" aria-label="Filter glossary"><div class="gl" id="gl"></div></section>`;
+    $('#gf', view).oninput = e => draw(e.target.value);
+    draw();
+  }
 
-  // search index
+  // ---------- lesson extras: videos, people, Arabic hints ----------
+  D.afterLesson = (sx, art) => {
+    const box = $('.lesson-links', art), v = D.VIDEOS[sx.id] || [];
+    const ppl = D.peopleFor(sx.id);
+    box.innerHTML = (v.length ? v.map(x => `<a class="pill yt" href="${D.videoUrl(x)}" target="_blank" rel="noopener">${IC.play}${esc(x[2])}</a>`).join('')
+      : `<a class="pill yt" href="${D.PLAYLIST}" target="_blank" rel="noopener">${IC.play}Lecture playlist <span class="note">no video for this section yet</span></a>`) +
+      ppl.map(p => `<a class="pill" href="#people/${p.k}"><span class="av" style="width:24px;height:24px;font-size:11px;background:${p.c}">${initials(p.n)}</span>${esc(p.n)}</a>`).join('');
+    if (S.set.ar) arabize(art);
+  };
+  let glossRe = null;
+  function arabize(root) {
+    if (!glossRe) glossRe = new RegExp('\\b(' + D.GLOSS.map(g => g[0]).sort((a, b) => b.length - a.length).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\b', 'i');
+    const map = Object.fromEntries(D.GLOSS.map(g => [g[0], g[1]]));
+    const used = new Set();
+    const skip = el => el.closest('.wid,.quiz,.pn,.lesson-links,a,button,abbr,svg,table,code,.disp,.f,.m,summary,h1,.kick');
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => !n.parentElement || skip(n.parentElement) || !n.nodeValue.trim() ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      let t = node.nodeValue, frag = null, m;
+      const rx = new RegExp(glossRe.source, 'gi');
+      let last = 0;
+      while ((m = rx.exec(t))) {
+        const key = m[1].toLowerCase(), ar = map[key];
+        if (!ar || used.has(ar)) continue;
+        used.add(ar);
+        frag = frag || document.createDocumentFragment();
+        frag.appendChild(document.createTextNode(t.slice(last, m.index)));
+        const ab = document.createElement('abbr'); ab.className = 'ar'; ab.dataset.ar = ar; ab.dataset.en = key; ab.tabIndex = 0; ab.textContent = m[1];
+        frag.appendChild(ab); last = m.index + m[1].length;
+      }
+      if (frag) { frag.appendChild(document.createTextNode(t.slice(last))); node.parentNode.replaceChild(frag, node); }
+    }
+  }
+  const tip = $('#tip');
+  const showTip = el => {
+    tip.innerHTML = `<span class="arw" lang="ar">${esc(el.dataset.ar)}</span>${esc(el.dataset.en)}`;
+    tip.style.display = 'block';
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = (r.top - h - 8 < 60 ? r.bottom + 8 : r.top - h - 8) + 'px';
+  };
+  const hideTip = () => { tip.style.display = 'none'; };
+  document.addEventListener('click', e => { const a = e.target.closest('abbr.ar'); if (a) showTip(a); else hideTip(); });
+  document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('abbr.ar')) showTip(e.target); });
+  if (matchMedia('(hover:hover)').matches) { document.addEventListener('mouseover', e => { const a = e.target.closest && e.target.closest('abbr.ar'); if (a) showTip(a); }); document.addEventListener('mouseout', e => { if (e.target.closest && e.target.closest('abbr.ar')) hideTip(); }); }
+  addEventListener('scroll', hideTip, { passive: true });
+
+  // ---------- router ----------
+  function render(r) {
+    hideTip();
+    document.body.classList.toggle('sub', r.depth > 0);
+    if (r.sx) { sup.textContent = `Chapter ${r.sx.ch} · ${CH[r.sx.ch - 1].t}`; crumb.textContent = `${sid(r.sx.id)} ${r.sx.title}`; D.renderSec(r.sx, view); }
+    else {
+      sup.textContent = r.depth ? (r.parent === 'gen' ? 'Practice' : r.parent === 'people' ? 'Mathematicians' : 'Study') : '';
+      crumb.textContent = r.title;
+      const h = location.hash.slice(1).split('/')[0];
+      if (h === 'learn') learn(); else if (h === 'study') study(); else if (h === 'me') me();
+      else if (h === 'exam') D.SCR.exam(view); else if (h === 'cards') D.SCR.cards(view); else if (h === 'gen') D.SCR.gen(view, r.arg);
+      else if (h === 'people') people(r.person); else if (h === 'glossary') glossary(); else home();
+    }
+    nav();
+    const a = side.querySelector('li a.on'); if (a) a.scrollIntoView({ block: 'nearest' });
+  }
+  function route(first) {
+    const h = location.hash.slice(1) || 'home';
+    const r = resolve(h);
+    const prev = cur, prevHash = prev && prev.hash;
+    if (prevHash) scrollPos[prevHash] = scrollY;
+    r.hash = h;
+    let dir = 'tab';
+    if (prev) { if (r.depth > prev.depth) dir = 'fwd'; else if (r.depth < prev.depth) dir = 'back'; else if (r.tab === prev.tab && r.depth) dir = 'fwd'; }
+    cur = r;
+    if (document.body.classList.contains('searching')) closeSearch();
+    const go = () => {
+      render(r);
+      const y = dir === 'back' || (dir === 'tab' && r.depth === 0) ? (scrollPos[h] || 0) : 0;
+      window.scrollTo(0, y);
+      if (D.pendingAnchor) { const el = document.getElementById(D.pendingAnchor); D.pendingAnchor = null; if (el) setTimeout(() => el.scrollIntoView({ block: 'center' }), 30); }
+    };
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!first && !reduce && document.startViewTransition) { document.documentElement.dataset.dir = dir; document.startViewTransition(go); }
+    else { go(); if (!first && !reduce) { view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); } }
+  }
+  addEventListener('hashchange', () => {
+    const h = location.hash.slice(1) || 'home';
+    if (stack.length > 1 && stack[stack.length - 2] === h) stack.pop(); else stack.push(h);
+    route();
+  });
+
+  // ---------- search ----------
   const idx = [];
   SECS.forEach(sx => {
-    idx.push({ t: `${sx.id.replace('-', '.')} ${sx.title}`, sub: `Chapter ${sx.ch} · ${CH[sx.ch - 1].t}`, id: sx.id });
-    sx.body.forEach(it => { if (it.lab && (it.k === 'def' || it.k === 'thm')) idx.push({ t: it.lab.replace(/<[^>]+>/g, ''), sub: `${sx.id.replace('-', '.')} ${sx.title}`, id: sx.id, a: D.slug(it.lab), txt: (it.html || '').replace(/<[^>]+>/g, ' ') }); });
+    idx.push({ t: `${sid(sx.id)} ${sx.title}`, sub: `Lesson · Chapter ${sx.ch} · ${CH[sx.ch - 1].t}`, h: '#s' + sx.id });
+    sx.body.forEach(it => { if (it.lab && (it.k === 'def' || it.k === 'thm')) idx.push({ t: it.lab.replace(/<[^>]+>/g, ''), sub: `${sid(sx.id)} ${sx.title}`, h: '#s' + sx.id, a: D.slug(it.lab), txt: (it.html || '').replace(/<[^>]+>/g, ' ') }); });
   });
+  Object.entries(D.VIDEOS).forEach(([id, vs]) => vs.forEach(v => idx.push({ t: v[2], sub: `Lecture video ${v[0]} · ${sid(id)}`, h: '#s' + id })));
+  D.PEOPLE.forEach(p => idx.push({ t: p.n, sub: `Mathematician · ${p.y}`, h: '#people/' + p.k, txt: p.one }));
+  Object.entries(D.GEN).forEach(([k, g]) => idx.push({ t: g.t, sub: 'Practice problems', h: '#gen/' + k }));
+  D.GLOSS.forEach(([e, a, c]) => idx.push({ t: `${e} · ${a}`, sub: `Glossary · Chapter ${c}`, h: '#glossary' }));
+  [['Exam mode', '#exam'], ['Flashcards', '#cards'], ['Progress and settings', '#me'], ['Dark mode', '#me']].forEach(([t, h]) => idx.push({ t, sub: 'App', h }));
   const q = $('#q'), res = $('#results');
   q.addEventListener('input', () => {
     const v = q.value.trim().toLowerCase();
     if (!v) { res.style.display = 'none'; return; }
-    const hits = idx.filter(x => x.t.toLowerCase().includes(v)).concat(idx.filter(x => !x.t.toLowerCase().includes(v) && x.txt && x.txt.toLowerCase().includes(v))).slice(0, 14);
-    res.innerHTML = hits.length ? hits.map((x, i) => `<a href="#s${x.id}" data-a="${x.a || ''}">${esc(x.t)}<small>${esc(x.sub)}</small></a>`).join('') : '<a>No match</a>';
+    const words = v.split(/\s+/);
+    const score = x => { const t = x.t.toLowerCase(); if (t.startsWith(v)) return 3; if (t.includes(v)) return 2; if (words.every(w => t.includes(w) || (x.txt || '').toLowerCase().includes(w))) return 1; return 0; };
+    const hits = idx.map(x => [score(x), x]).filter(([s]) => s).sort((a, b) => b[0] - a[0]).slice(0, 20).map(([, x]) => x);
+    res.innerHTML = hits.length ? hits.map(x => `<a href="${x.h}" data-a="${x.a || ''}">${esc(x.t)}<small>${esc(x.sub)}</small></a>`).join('') : '<a>No match</a>';
     res.style.display = 'block';
   });
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { const a = res.querySelector('a[href]'); if (a) a.click(); } if (e.key === 'Escape') closeSearch(); });
   res.addEventListener('click', e => {
-    const a = e.target.closest('a[data-a]'); if (!a) return;
+    const a = e.target.closest('a[href]'); if (!a) return;
     D.pendingAnchor = a.dataset.a || null;
     res.style.display = 'none'; q.value = '';
-    if (location.hash === a.getAttribute('href')) { e.preventDefault(); route(); }
+    if (location.hash === a.getAttribute('href')) { e.preventDefault(); closeSearch(); route(); }
   });
-  document.addEventListener('click', e => { if (!e.target.closest('#search')) res.style.display = 'none'; });
-  route();
+  document.addEventListener('click', e => { if (!e.target.closest('#search,#sbtn')) { res.style.display = 'none'; } });
+
+  applyTheme();
+  if (!location.hash) history.replaceState(null, '', '#home');
+  stack.push(location.hash.slice(1));
+  route(true);
 }

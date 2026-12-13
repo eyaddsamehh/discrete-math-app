@@ -1,30 +1,20 @@
 Discrete Math course: install it on your phone as an app
 ==========================================================
 
-This folder is a complete web app (a "PWA"). Once it is online, your phone can
-install it like a normal app: its own icon, full screen, and it keeps working
-with no internet.
+The app is online at https://eyaddsamehh.github.io/discrete-math-app/
 
-1. Put it online (free, about 2 minutes)
-   - On a computer, open https://app.netlify.com/drop
-   - Sign up or log in (free).
-   - Unzip DiscreteMath_PhoneApp.zip and drag the unzipped folder onto that page.
-   - Netlify gives you a link like https://something.netlify.app
-     (you can rename it in Site settings).
-
-2. Install on the phone
+1. Install on the phone
    - Android (Chrome): open the link, tap the menu (three dots), tap
      "Install app" or "Add to Home screen".
    - iPhone (Safari): open the link, tap Share, tap "Add to Home Screen".
 
-3. Use it
+2. Use it
    - Open it from the new icon. Visit it once while online; after that it works
-     offline. Quiz progress is saved on the phone.
+     offline (the lecture videos still need internet). Progress, flashcards and
+     exam scores are saved on the phone.
+   - If you installed an older version, open the app once while online and it
+     updates itself; close and reopen it to see the new version.
 
 Optional: a real Android .apk / Play Store build
-   - Go to https://www.pwabuilder.com, paste your netlify link, choose Android,
+   - Go to https://www.pwabuilder.com, paste the link above, choose Android,
      and download the package it builds.
-
-No hosting at all?
-   - DiscreteMath_Offline.html is the whole course in one file. Send it to your
-     phone and open it in the browser. It works offline but does not get an icon.

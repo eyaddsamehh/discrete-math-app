@@ -124,7 +124,7 @@ window.D = (() => {
       d.addEventListener('click', ev => {
         const b = ev.target.closest('button'); if (!b) return;
         const i = +b.dataset.i, right = i === q.a;
-        if (!tried.has(qi)) { tried.add(qi); if (right) first++; }
+        if (!tried.has(qi)) { tried.add(qi); if (right) first++; D.track && D.track(sx.id, right); }
         b.classList.add(right ? 'right' : 'wrong');
         d.classList.add('done');
         $('.why', d).innerHTML = (right ? '<span class="ok">Correct.</span> ' : '<span class="no">Not quite.</span> ') + q.w;
@@ -136,13 +136,13 @@ window.D = (() => {
     function upd() {
       const n = sx.quiz.length;
       score.textContent = `${got.size} of ${n} answered correctly` + (tried.size === n ? `, ${first} on the first try` : '');
-      if (got.size === n && !(prog[sx.id] && prog[sx.id].done)) { prog[sx.id] = { done: 1, first }; save(); D.refreshNav(); score.textContent += '. Lesson marked done.'; }
+      if (got.size === n && !(prog[sx.id] && prog[sx.id].done)) { prog[sx.id] = { done: 1, first, at: Date.now() }; save(); D.refreshNav(); D.mark && D.mark(); score.textContent += '. Lesson marked done.'; }
     }
     if (st.done) score.textContent = `You finished this quiz before (${st.first} of ${sx.quiz.length} on the first try). Try it again any time.`;
   }
   function renderSec(sx, host) {
     const c = CH[sx.ch - 1];
-    let h = `<article class="lesson"><div class="kick">Chapter ${c.n} · ${esc(c.t)}</div><h1>${sx.id.replace('-', '.')} ${sx.title}</h1>${sx.lead ? `<p class="lead">${sx.lead}</p>` : ''}<div class="body"></div></article>`;
+    let h = `<article class="lesson"><div class="kick">Chapter ${c.n} · ${esc(c.t)}</div><h1>${sx.id.replace('-', '.')} ${sx.title}</h1><div class="lesson-links"></div>${sx.lead ? `<p class="lead">${sx.lead}</p>` : ''}<div class="body"></div></article>`;
     host.innerHTML = h;
     const body = $('.body', host);
     const runs = [];
@@ -167,6 +167,7 @@ window.D = (() => {
     const pn = document.createElement('nav'); pn.className = 'pn';
     pn.innerHTML = (pv ? `<a href="#s${pv.id}"><small>Previous</small>${pv.id.replace('-', '.')} ${pv.title}</a>` : '<a href="#home"><small>Back to</small>Course map</a>') + (nx ? `<a class="nx" href="#s${nx.id}"><small>Next</small>${nx.id.replace('-', '.')} ${nx.title}</a>` : '<a class="nx" href="#home"><small>Finished!</small>Course map</a>');
     host.firstElementChild.appendChild(pn);
+    if (D.afterLesson) try { D.afterLesson(sx, host.firstElementChild); } catch (e) { console.error(e); }
   }
   const slug = t => 'x' + t.replace(/<[^>]+>/g, '').replace(/[^0-9a-zA-Z]+/g, '-').replace(/-+$/, '').toLowerCase();
 

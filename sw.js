@@ -1,5 +1,5 @@
-const V = 'dm-course-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './core.js', './boot.js', './ch1.js', './ch2.js', './ch3.js', './ch4.js', './ch5.js', './ch6.js', './ch7.js', './ch8.js', './ch9.js', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
+const V = 'dm-course-v2';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './core.js', './boot.js', './ch1.js', './ch2.js', './ch3.js', './ch4.js', './ch5.js', './ch6.js', './ch7.js', './ch8.js', './ch9.js', './data.js', './study.js', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
